@@ -1,6 +1,6 @@
 """Shared core: config, logging, the Discord client and the BotSupervisor that runs it.
 
-Entry points: bot.py / bot_dpi.py (console) and tray.py (DiscordTakip.exe). All of
+Entry points: bot.py / bot_dpi.py (console) and tray.py (the "Discord Tracker" app). All of
 them go through BotSupervisor, which runs the bot on its own asyncio loop in a
 background thread and can restart it (e.g. when DPI is switched on/off).
 """

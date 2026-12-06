@@ -20,7 +20,7 @@ import sys
 
 from paths import DATA_DIR, FROZEN
 
-LAUNCH_AGENT_LABEL = 'com.discordtakip.tray'
+LAUNCH_AGENT_LABEL = 'com.discordtakip.tray'   # internal id (old name), kept for existing autostart entries
 LAUNCH_AGENT_PATH = os.path.expanduser(f'~/Library/LaunchAgents/{LAUNCH_AGENT_LABEL}.plist')
 
 

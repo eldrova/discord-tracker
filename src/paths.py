@@ -1,7 +1,7 @@
 """One place that decides where data/, logs/ and dpi/ live (the "base" folder).
 
 Layout since 2026-12-03:
-    D:\\Projects\\discord-bot\\                 <- base: DiscordTakip.exe, _internal\\, data\\, logs\\,
+    D:\\Projects\\discord-bot\\                 <- base: the exe, _internal\\, data\\, logs\\,
                                                dpi\\ (dt-ciadpi.exe, dt-sing-box.exe, sing-box.json, strategies.txt)
     D:\\Projects\\discord-bot-legacy-scripts\\  <- source, .venv, bats, build.bat (builds into its own dist\\)
 
@@ -23,7 +23,7 @@ BASE_FOLDER_NAME = 'discord-bot'
 def _base_dir():
     here = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
     if FROZEN and sys.platform == 'darwin':
-        # macOS: the executable sits in DiscordTakip.app/Contents/MacOS; data/, logs/ and dpi/ live next to the
+        # macOS: the executable sits in <name>.app/Contents/MacOS; data/, logs/ and dpi/ live next to the
         # .app, never inside it (a rebuild replaces the whole bundle).
         app = here
         while app != os.path.dirname(app) and not app.endswith('.app'):

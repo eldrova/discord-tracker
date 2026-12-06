@@ -38,7 +38,7 @@ DEFAULTS = {
 }
 
 RUN_KEY = r'Software\Microsoft\Windows\CurrentVersion\Run'
-RUN_NAME = 'DiscordTakip'
+RUN_NAME = 'DiscordTakip'   # internal id (old name), kept so existing autostart entries keep working
 
 
 def load():

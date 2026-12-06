@@ -5,7 +5,8 @@ can't decrypt it (moving PCs means entering the values again). Values are never
 logged; the tray settings window only learns which keys are set, never their values
 unless it is saving new ones.
 
-macOS: the values live in the user's login Keychain (service "DiscordTakip"); data/secrets.bin only holds a
+macOS: the values live in the user's login Keychain (service "Discord Tracker", "DiscordTakip"
+before 2026-12-06: read and moved once); data/secrets.bin only holds a
 marker, so exists() and deleting the file keep working the same way. An unsigned app may be asked once per
 rebuild to allow Keychain access.
 """
@@ -25,7 +26,7 @@ KEYS = ('DISCORD_TOKEN', 'TELEGRAM_TOKEN', 'TELEGRAM_CHAT_ID', 'DISCORD_GUILD_ID
 # BANNED_CHANNEL_ID holds one or more channel IDs separated by commas.
 # STATUS_CHANNEL_ID: statuses are tracked only for members who can see this text channel ('' / 0 = whole server).
 
-_ENTROPY = b'DiscordTakip/secrets/v1'
+_ENTROPY = b'DiscordTakip/secrets/v1'   # never change: existing secrets.bin files are encrypted with it
 _CRYPTPROTECT_UI_FORBIDDEN = 0x1
 
 
@@ -61,7 +62,8 @@ def _crypt(fn_name, data):
         kernel32.LocalFree(out.pbData)
 
 
-_KEYCHAIN_SERVICE = 'DiscordTakip'
+_KEYCHAIN_SERVICE = 'Discord Tracker'
+_KEYCHAIN_OLD_SERVICE = 'DiscordTakip'   # name before 2026-12-06: read once, moved to the new name
 _KEYCHAIN_ACCOUNT = 'secrets'
 _KEYCHAIN_MARKER = b'keychain:v1\n'
 
@@ -87,7 +89,16 @@ def unprotect(data: bytes) -> bytes:
         if data != _KEYCHAIN_MARKER:
             raise OSError(0, 'secrets.bin is not a Keychain marker (made on Windows?)')
         try:
-            value = _keychain().get_password(_KEYCHAIN_SERVICE, _KEYCHAIN_ACCOUNT)
+            kc = _keychain()
+            value = kc.get_password(_KEYCHAIN_SERVICE, _KEYCHAIN_ACCOUNT)
+            if value is None:                   # saved by an older version under the old service name
+                value = kc.get_password(_KEYCHAIN_OLD_SERVICE, _KEYCHAIN_ACCOUNT)
+                if value is not None:
+                    kc.set_password(_KEYCHAIN_SERVICE, _KEYCHAIN_ACCOUNT, value)
+                    try:
+                        kc.delete_password(_KEYCHAIN_OLD_SERVICE, _KEYCHAIN_ACCOUNT)
+                    except Exception:
+                        pass                    # the copy under the new name is what counts
         except Exception as e:                  # keyring errors: locked / denied Keychain
             raise OSError(0, f'Keychain: {e}')
         if value is None:

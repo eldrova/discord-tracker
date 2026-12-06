@@ -97,7 +97,7 @@ class StrategyFinder:
         Raises SystemExit if the DPI files are missing or sing-box won't start."""
         if not self.strategies:
             raise SystemExit(L('Strategy list is empty or missing', 'Strateji listesi boş ya da yok') + f': {STRATEGIES_PATH}')
-        config = os.path.join(tempfile.gettempdir(), 'DiscordTakip-dpitest-sing-box.json')
+        config = os.path.join(tempfile.gettempdir(), 'DiscordTracker-dpitest-sing-box.json')
         mgr = DpiManager(strategy=self.strategies[0], ciadpi_port=TEST_CIADPI_PORT,
                          singbox_port=TEST_SINGBOX_PORT, singbox_config=config)
         try:

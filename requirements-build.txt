@@ -1,4 +1,4 @@
-# Only needed to build DiscordTakip.exe (build.bat).
+# Only needed to build the app (build.bat, build_mac.sh, scripts/build_*).
 -r requirements.txt
 altgraph==0.17.5
 pefile==2024.8.26

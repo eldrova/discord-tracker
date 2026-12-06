@@ -145,9 +145,9 @@ Intel Macs are not supported by the release build.
 ## Setup
 
 ### Windows
-1. Extract the zip to a folder you own, for example `Documents\DiscordTracker`. Keep everything in the folder
+1. Extract the zip to a folder you own, for example `Documents\Discord Tracker`. Keep everything in the folder
    together; it also stores your data there.
-2. Run `DiscordTracker.exe`. The app is not code-signed, so Windows SmartScreen may warn you: click **More info →
+2. Run `Discord Tracker.exe`. The app is not code-signed, so Windows SmartScreen may warn you: click **More info →
    Run anyway**.
 3. The icon appears in the tray (check the `^` overflow area and drag it out to keep it visible). Click it to open
    the panel; right-click for the menu.
@@ -156,14 +156,14 @@ Antivirus programs sometimes flag DPI bypass tools because of what they do. The 
 from the open-source projects listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ### macOS
-1. Unzip and move the `DiscordTracker` folder where you want to keep it (for example your home folder). The app and
+1. Unzip and move the `Discord Tracker` folder where you want to keep it (for example your home folder). The app and
    its `dpi` folder must stay side by side.
 2. The app is not signed or notarized by Apple, so macOS blocks it at first. Open **Terminal** and run this once
    (adjust the path to where you put the folder):
    ```bash
-   xattr -cr ~/DiscordTracker
+   xattr -cr ~/"Discord Tracker"
    ```
-3. Open `DiscordTracker.app`. It has no Dock icon; it lives in the menu bar:
+3. Open `Discord Tracker.app`. It has no Dock icon; it lives in the menu bar:
 
    <img src="docs/screenshots/mac_icon.png" height="33" alt="Menu bar icon">
 
@@ -184,7 +184,7 @@ The icon dot means: 🟢 connected, 🟡 starting or reconnecting, 🔴 error (o
 
 | Setting | Required | How to get it |
 |---|---|---|
-| **Discord token** | yes | Your own account's token. Search the web for *"how to get your Discord token"*; there are many up-to-date guides. Keep it secret. Changing your password invalidates it. |
+| **Discord token** | yes | Your own account's self-bot token. Search the web for *"how to get your Discord self-bot token"*; there are many up-to-date guides. You can also ask an AI assistant (ChatGPT, Claude, Gemini, ...) for the steps; ask only for the steps and never paste your token into the chat. Keep it secret. Changing your password invalidates it. |
 | **Telegram bot token** | yes | Open Telegram, talk to [@BotFather](https://t.me/BotFather), send `/newbot` and follow the steps. It gives you the token. |
 | **Telegram chat ID** | yes | Where the messages go. For a private chat with your bot: send your bot any message, then get your user ID from a bot such as [@userinfobot](https://t.me/userinfobot); your private chat ID is that number. For a group, add the bot to the group and search the web for *"get Telegram group chat ID"*. |
 | **Server ID** | yes | In Discord: **User Settings → Advanced → Developer Mode** on. Then right-click the server icon → **Copy Server ID**. |
@@ -240,8 +240,8 @@ nothing system-wide (DNS, proxy settings) is changed.
 Everything stays inside the app folder:
 
 ```text
-DiscordTracker/
-├── DiscordTracker.exe / DiscordTracker.app
+Discord Tracker/
+├── Discord Tracker.exe / Discord Tracker.app
 ├── data/
 │   ├── settings.json    switches, languages, DPI strategy
 │   ├── secrets.bin      your tokens and IDs, encrypted (macOS: only a marker, the values are in the Keychain)
@@ -254,7 +254,7 @@ To uninstall:
 1. Switch off **Start at login** (or **Start with Windows**).
 2. Quit the app.
 3. Delete the folder.
-4. On macOS, also delete the `DiscordTakip` item in **Keychain Access**.
+4. On macOS, also delete the `Discord Tracker` item in **Keychain Access**.
 
 ---
 

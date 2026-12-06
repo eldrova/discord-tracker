@@ -1,4 +1,4 @@
-"""DiscordTakip: tray app around the bot (pystray + a small tkinter flyout panel).
+"""Discord Tracker: tray app around the bot (pystray + a small tkinter flyout panel).
 
 Threads: Tk on the main thread (hidden root, drains a queue), pystray on its own
 thread, the bot core in BotSupervisor's thread. Only the tray icon shows; the
@@ -34,7 +34,7 @@ from i18n import LL, L
 
 
 def app_name():
-    return L('Discord Tracker', 'Discord Takip')
+    return 'Discord Tracker'          # one name in every language (owner, 2026-12-06)
 
 
 # --- Windows helpers -------------------------------------------------------------
@@ -1540,7 +1540,7 @@ class TrayApp:
                                         on_mute=lambda until: self.q.put(('mute', until)))
         self._poll_now = threading.Event()
         self._quitting = False
-        self.icon = pystray.Icon('DiscordTakip', tray_image('starting', taskbar_light_theme()), app_name(),
+        self.icon = pystray.Icon('DiscordTracker', tray_image('starting', taskbar_light_theme()), app_name(),
                                  menu=self._menu())
 
     def _menu(self):
@@ -1996,7 +1996,7 @@ def main():
     from app import acquire_single_instance, setup_logging
     if not acquire_single_instance():
         message_box(L('Discord Tracker is already running (tray or console).',
-                      'Discord Takip zaten çalışıyor (tepsi ya da konsol).'))
+                      'Discord Tracker zaten çalışıyor (tepsi ya da konsol).'))
         return
     setup_logging()
     threading.excepthook = lambda a: logging.getLogger('tray').error(
