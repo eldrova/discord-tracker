@@ -8,8 +8,9 @@ Closed sessions are also split into clock-hour buckets (session_hours) so
 import json
 import os
 import sqlite3
+from datetime import timedelta
 
-from timeutil import fmt_ts, from_unix, split_into_hours
+from timeutil import fmt_ts, from_unix, split_into_hours, store_to_display, tsi_hour
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -266,16 +267,41 @@ class Storage:
 
     # --- statistics ------------------------------------------------------
     def _buckets(self, kind, since, until, include_afk):
-        """Yield (user_id, hour_start_dt, seconds) for closed + still-open sessions within [since, until)."""
+        """Yield (user_id, hour_start_text, seconds) for closed + still-open sessions within [since, until).
+
+        Stored buckets are whole TSI hours. A period edge that falls inside a TSI hour (a time zone like India,
+        UTC+5:30, or "now") makes that hour partial: it is counted from the sessions themselves, clipped to the
+        period, so no time outside [since, until) is added and none inside is lost."""
         afk_sql = '' if include_afk else ' AND is_afk = 0'
-        params = [kind, fmt_ts(since) if since else '0000', fmt_ts(until)]
+        hi = tsi_hour(until)                                  # buckets before hi are whole and inside
+        lo = tsi_hour(since) if since is not None else None
+        lo_partial = since is not None and lo.timestamp() != since.timestamp()
+        full_lo = lo + timedelta(hours=1) if lo_partial else lo
+        params = [kind, fmt_ts(full_lo) if full_lo else '0000', fmt_ts(hi)]
         for r in self.db.execute('SELECT user_id, hour_start, seconds FROM session_hours '
                                  'WHERE kind = ? AND hour_start >= ? AND hour_start < ?' + afk_sql, params):
             yield r['user_id'], r['hour_start'], r['seconds']
         for s in self.db.execute('SELECT * FROM sessions WHERE kind = ? AND ended_unix IS NULL' + afk_sql, (kind,)):
             for h, sec in split_into_hours(s['started_unix'], until.timestamp()):
-                if (since is None or h >= since) and h < until:
+                if (full_lo is None or h >= full_lo) and h < hi:
                     yield s['user_id'], fmt_ts(h), sec
+        # partial edge hours: [since, end of its hour) and [start of until's hour, until)
+        edges = []
+        if lo_partial and lo == hi:
+            edges.append((lo, since.timestamp(), until.timestamp()))
+        else:
+            if lo_partial:
+                edges.append((lo, since.timestamp(), full_lo.timestamp()))
+            if hi.timestamp() != until.timestamp():
+                edges.append((hi, hi.timestamp(), until.timestamp()))
+        for hour, a, b in edges:
+            for s in self.db.execute('SELECT user_id, started_unix, ended_unix FROM sessions WHERE kind = ? '
+                                     'AND started_unix < ? AND (ended_unix IS NULL OR ended_unix > ?)' + afk_sql,
+                                     (kind, b, a)):
+                end = s['ended_unix'] if s['ended_unix'] is not None else until.timestamp()
+                sec = min(end, b) - max(s['started_unix'], a)
+                if sec > 0:
+                    yield s['user_id'], fmt_ts(hour), sec
 
     def totals_by_user(self, kind, since, until, include_afk=False):
         totals = {}
@@ -284,10 +310,10 @@ class Storage:
         return sorted(totals.items(), key=lambda kv: kv[1], reverse=True)
 
     def totals_by_hour(self, kind, since, until, include_afk=False):
-        """Seconds per hour of day (0-23)."""
+        """Seconds per hour of day (0-23) in the display time zone (buckets are stored as TSI hours)."""
         totals = {}
         for _, hour_start, sec in self._buckets(kind, since, until, include_afk):
-            hour = int(hour_start[11:13])
+            hour = store_to_display(hour_start).hour
             totals[hour] = totals.get(hour, 0) + sec
         return sorted(totals.items(), key=lambda kv: kv[1], reverse=True)
 

@@ -25,7 +25,7 @@ if not exist build mkdir build
 "%PY%" -m PyInstaller --noconfirm --clean --onedir --noconsole ^
     --name DiscordTracker --icon "%CD%\build\DiscordTracker.ico" ^
     --distpath build\dist --workpath build\work --specpath build ^
-    --paths src --hidden-import pystray._win32 ^
+    --paths src --hidden-import pystray._win32 --collect-data tzdata ^
     src\tray.py || exit /b 1
 
 set OUT=build\release\DiscordTracker

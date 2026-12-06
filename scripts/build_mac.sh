@@ -20,7 +20,7 @@ mkdir -p build
     --osx-bundle-identifier io.github.eldrova.discordtracker \
     --distpath build/dist --workpath build/work --specpath build \
     --paths src --hidden-import pystray._darwin --hidden-import keyring.backends.macOS \
-    --copy-metadata keyring \
+    --copy-metadata keyring --collect-data tzdata \
     src/tray.py
 
 APP=build/dist/DiscordTracker.app

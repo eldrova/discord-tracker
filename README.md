@@ -110,6 +110,9 @@ The Telegram chat also gets a message when something is wrong:
   macOS Keychain.
 - **Two languages, chosen separately**: English and Turkish for the app (panel, settings, log) and for Telegram
   (notifications, alerts, commands). By default both follow your system language.
+- **Time zone**: by default every time follows your computer's time zone. Settings can switch it to another city
+  (about 40 to choose from, half-hour zones such as India included); the change applies at once and also moves the
+  "busiest hours" in the statistics.
 - **Light and dark theme**, following the system, with the system accent colour.
 - **Start at login** is on by default and can be switched off from the menu or in Settings.
 - **Single instance**: a second copy refuses to start.
@@ -118,6 +121,10 @@ The Telegram chat also gets a message when something is wrong:
 
 <p align="center">
   <img src="docs/screenshots/settings_dark.png" width="400" alt="Settings window">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/timezone.png" width="400" alt="Time zone setting">
 </p>
 
 ---
@@ -252,7 +259,9 @@ To uninstall:
 ---
 
 ## Good to know
-- **Time zone:** all times (notifications, statistics, log) are in **Turkey time (UTC+3)**.
+- **Time zone:** times in notifications, statistics and the log follow the **Time zone** setting (your computer's
+  zone unless you change it). The database itself always stores them in one fixed zone, so changing the setting
+  never mixes up history.
 - **Privacy:** the app records other members' voice activity and statuses, which any member of the server can see in
   Discord anyway. The database never leaves your computer. Be fair with what you do with it.
 - **One server** per running copy.

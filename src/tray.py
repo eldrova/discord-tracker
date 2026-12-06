@@ -28,6 +28,7 @@ else:
     from ctypes import wintypes
 
 import i18n
+import timeutil
 from i18n import LL, L
 
 
@@ -910,6 +911,64 @@ def _ellipsize(text, font, max_px):
     return Panel._ellipsize(text, font, max_px)
 
 
+class ThinScrollbar(tk.Canvas):
+    """Themed thin vertical scrollbar (tk.Scrollbar ignores colours on Windows and stays light in the dark theme):
+    a rounded thumb that darkens / lightens on hover; drag it, or click the track to move a page."""
+
+    def __init__(self, parent, command, t, scale, bg):
+        super().__init__(parent, width=max(8, round(12 * scale)), bg=bg, highlightthickness=0, bd=0)
+        self.command, self.t, self.scale = command, t, scale
+        self.first, self.last = 0.0, 1.0
+        self._drag = None
+        self._hover = False
+        self.bind('<Configure>', lambda e: self._draw())
+        self.bind('<Button-1>', self._press)
+        self.bind('<B1-Motion>', self._motion)
+        self.bind('<ButtonRelease-1>', lambda e: setattr(self, '_drag', None))
+        self.bind('<Enter>', lambda e: self._set_hover(True))
+        self.bind('<Leave>', lambda e: self._set_hover(False))
+
+    def set(self, first, last):
+        self.first, self.last = float(first), float(last)
+        self._draw()
+
+    def _set_hover(self, on):
+        self._hover = on
+        self._draw()
+
+    def _thumb(self):
+        h = max(1, self.winfo_height())
+        y0, y1 = self.first * h, self.last * h
+        min_len = 24 * self.scale
+        if y1 - y0 < min_len:                       # keep a grabbable thumb on long lists
+            mid = (y0 + y1) / 2
+            y0, y1 = max(0, mid - min_len / 2), min(h, mid + min_len / 2)
+        return y0, y1
+
+    def _draw(self):
+        self.delete('all')
+        if self.last - self.first >= 1.0:
+            return
+        w = self.winfo_width()
+        thick = max(4, round((6 if self._hover or self._drag else 4) * self.scale))
+        pad = 2 * self.scale + thick / 2
+        y0, y1 = self._thumb()
+        color = self.t['text3'] if self._hover or self._drag else self.t['border']
+        self.create_line(w / 2, y0 + pad, w / 2, max(y0 + pad, y1 - pad), width=thick, fill=color, capstyle='round')
+
+    def _press(self, e):
+        y0, y1 = self._thumb()
+        if y0 <= e.y <= y1:
+            self._drag = (e.y, self.first)
+        else:
+            self.command('scroll', 1 if e.y > y1 else -1, 'pages')
+
+    def _motion(self, e):
+        if self._drag:
+            y, first = self._drag
+            self.command('moveto', first + (e.y - y) / max(1, self.winfo_height()))
+
+
 class SettingsWindow:
     """Normal (title bar, close button) tool window: no taskbar button, doesn't vanish on focus loss.
 
@@ -963,7 +1022,9 @@ class SettingsWindow:
         self.flags = {k: self.state.get(k, True) for k in ('dpi', 'notify', 'autostart', 'presence', 'status_notify')}
         self.flags['language'] = self.state.get('language', '')       # '' = follow Windows
         self.flags['telegram_language'] = self.state.get('telegram_language', '')   # '' = same as the app
+        self.flags['timezone'] = self.state.get('timezone', '')       # '' = the computer's time zone
         self._lang_btns = {}
+        self._zone_pop = None
         self._switches = {}
         self._imgs = {'on': _toggle_bitmap(True, t, self.accent, self.scale),
                       'off': _toggle_bitmap(False, t, self.accent, self.scale)}
@@ -988,6 +1049,7 @@ class SettingsWindow:
         w.focus_force()
 
     def close(self):
+        self._close_zone_list()
         if self.win is not None:
             self.win.unbind_all('<MouseWheel>')
             self.win.destroy()
@@ -1175,7 +1237,7 @@ class SettingsWindow:
         holder = tk.Frame(w, bg=t['window'])
         holder.pack(side='top', fill='both', expand=True)
         self.canvas = tk.Canvas(holder, bg=t['window'], highlightthickness=0, bd=0)
-        self.scroll = tk.Scrollbar(holder, orient='vertical', command=self.canvas.yview)
+        self.scroll = ThinScrollbar(holder, self.canvas.yview, t, self.scale, t['window'])
         self.canvas.configure(yscrollcommand=self.scroll.set)
         self.canvas.pack(side='left', fill='both', expand=True)
         body = self.inner = tk.Frame(self.canvas, bg=t['window'])
@@ -1183,7 +1245,7 @@ class SettingsWindow:
         self.canvas.bind('<Configure>', lambda e: self.canvas.itemconfigure(win_id, width=e.width))
         w.bind_all('<MouseWheel>', lambda e: self.canvas.yview_scroll(-e.delta if MAC else int(-e.delta / 120),
                                                                       'units')
-                   if self.scroll.winfo_ismapped() else None)
+                   if self.scroll.winfo_ismapped() and not self._in_zone_list(e.widget) else None)
         pad = tk.Frame(body, bg=t['window'])
         pad.pack(fill='both', expand=True, padx=P, pady=(self.px(16), 0))
         body = pad
@@ -1292,6 +1354,8 @@ class SettingsWindow:
         self._language_row(card, 'language', L('App language', 'Uygulama dili'))
         tk.Frame(card, bg=t['divider'], height=1).pack(fill='x')
         self._language_row(card, 'telegram_language', L('Telegram language', 'Telegram dili'))
+        tk.Frame(card, bg=t['divider'], height=1).pack(fill='x')
+        self._timezone_row(card)
         tk.Frame(body, bg=t['window'], height=self.px(4)).pack(fill='x')
 
     def _chosen_language(self, key):
@@ -1325,6 +1389,85 @@ class SettingsWindow:
             b.bind('<Button-1>', lambda e, c=code: pick(c))
             self._lang_btns[(key, code)] = b
         self._paint_languages()
+
+    # ---- time zone: a button with a drop-down list --------------------------------------------
+    @staticmethod
+    def _zone_text(choice):
+        name = timeutil.resolve_zone(choice)
+        city, off = timeutil.zone_city(name), timeutil.utc_offset_text(name)
+        text = city if city == off else f"{city} · {off}"
+        return L(f"Computer's ({text})", f"Bilgisayarınki ({text})") if not choice else text
+
+    def _timezone_row(self, parent):
+        """Time zone of every time shown (Telegram, log, panel). Stored data is not changed. Applied on Save."""
+        t, P = self.t, self.px(16)
+        row = tk.Frame(parent, bg=t['card'])
+        row.pack(fill='x', padx=P, pady=self.px(10))
+        self._lbl(row, L('Time zone', 'Saat dilimi')).pack(side='left')
+        b = tk.Label(row, text=self._zone_text(self.flags['timezone']) + '  ▾', font=self.f_small, bg=t['field'],
+                     fg=t['text'], padx=self.px(12), pady=self.px(4), bd=0, cursor='hand2', highlightthickness=1,
+                     highlightbackground=t['border'])
+        b.pack(side='right')
+        b.bind('<Button-1>', lambda e: self._close_zone_list() if self._zone_pop else self._open_zone_list(b))
+        self._zone_btn = b
+
+    def _in_zone_list(self, widget):
+        return self._zone_pop is not None and str(widget).startswith(str(self._zone_pop))
+
+    def _close_zone_list(self):
+        if self._zone_pop is not None:
+            try:
+                self._zone_pop.destroy()
+            except tk.TclError:
+                pass
+        self._zone_pop = None
+
+    def _open_zone_list(self, anchor):
+        t = self.t
+        zones = [z for z in timeutil.ZONES if timeutil._zone(z) is not None]
+        zones.sort(key=lambda z: (timeutil.zone_offset_minutes(z), timeutil.zone_city(z)))
+        options = [''] + zones
+        pop = self._zone_pop = tk.Toplevel(self.win)
+        pop.overrideredirect(True)
+        pop.attributes('-topmost', True)
+        pop.configure(bg=t['border'])
+        frame = tk.Frame(pop, bg=t['field'])
+        frame.pack(fill='both', expand=True, padx=1, pady=1)
+        rows = min(12, len(options))
+        lb = tk.Listbox(frame, height=rows, font=self.f_small, bg=t['field'], fg=t['text'], bd=0,
+                        highlightthickness=0, activestyle='none', selectbackground=self.accent,
+                        selectforeground=t['knob_on'], exportselection=False)
+        sb = ThinScrollbar(frame, lb.yview, t, self.scale, t['field'])
+        lb.configure(yscrollcommand=sb.set)
+        sb.pack(side='right', fill='y')
+        lb.pack(side='left', fill='both', expand=True, padx=(self.px(6), 0), pady=self.px(4))
+        for z in options:
+            lb.insert('end', ' ' + self._zone_text(z))
+        current = options.index(self.flags['timezone']) if self.flags['timezone'] in options else 0
+        lb.selection_set(current)
+        lb.see(current)
+
+        def pick(_e=None):
+            sel = lb.curselection()
+            if sel:
+                self.flags['timezone'] = options[sel[0]]
+                self._zone_btn.configure(text=self._zone_text(self.flags['timezone']) + '  ▾')
+            self._close_zone_list()
+        lb.bind('<ButtonRelease-1>', pick)
+        lb.bind('<Return>', pick)
+        lb.bind('<Escape>', lambda e: self._close_zone_list())
+        lb.bind('<FocusOut>', lambda e: self.win.after(150, lambda: self._close_zone_list()
+                                                       if self._zone_pop is pop and pop.focus_get() is None else None))
+        pop.update_idletasks()
+        width = max(anchor.winfo_width(), self.px(260))
+        height = pop.winfo_reqheight()
+        x = anchor.winfo_rootx() + anchor.winfo_width() - width
+        y = anchor.winfo_rooty() + anchor.winfo_height() + self.px(2)
+        left, top, right, bottom = work_area()
+        if y + height > bottom:                                   # no room below: open upwards
+            y = anchor.winfo_rooty() - height - self.px(2)
+        pop.geometry(f'{width}x{height}+{max(left, x)}+{y}')
+        lb.focus_set()
 
     def _set_strategy(self, value):
         entry, st = self.strategy_entry
@@ -1375,6 +1518,9 @@ class TrayApp:
         self.settings, self.new_pc = settings_mod.prepare_for_this_pc()
         i18n.set_lang(self.settings.get('language', ''))
         i18n.set_tg_lang(self.settings.get('telegram_language', ''))
+        timeutil.set_timezone(self.settings.get('timezone', ''))
+        logging.getLogger('tray').info(LL('Time zone: %s (%s)', 'Saat dilimi: %s (%s)'), timeutil.zone_name(),
+                                       timeutil.utc_offset_text())
         self.q = queue.Queue()
         self.root = tk.Tk()
         self.root.withdraw()
@@ -1520,7 +1666,8 @@ class TrayApp:
                 'presence': self.settings['presence_mute_enabled'], 'dpi_strategy': self.settings['dpi_strategy'],
                 'status_notify': self.settings.get('status_notify_enabled', True),
                 'language': self.settings.get('language', ''),
-                'telegram_language': self.settings.get('telegram_language', '')}
+                'telegram_language': self.settings.get('telegram_language', ''),
+                'timezone': self.settings.get('timezone', '')}
 
     def save_settings(self, changes, banned_rows, flags):
         import secrets_store
@@ -1579,11 +1726,13 @@ class TrayApp:
             logging.getLogger('tray').info(LL('DPI setting changed: %s', 'DPI ayarı değişti: %s'), strategy or LL('(empty)', '(boş)'))
         language = flags.get('language', self.settings.get('language', ''))
         tg_language = flags.get('telegram_language', self.settings.get('telegram_language', ''))
+        zone = flags.get('timezone', self.settings.get('timezone', ''))
+        zone_changed = timeutil.resolve_zone(zone) != timeutil.zone_name()
         lang_changed = i18n.resolve(language) != i18n.lang()
         tg_changed = i18n.resolve_tg(tg_language, language) != i18n.tg_lang()
         self.settings.update(dpi_enabled=flags['dpi'], presence_mute_enabled=flags['presence'],
                              status_notify_enabled=status_notify, dpi_strategy=strategy, dpi_setup_done=True,
-                             language=language, telegram_language=tg_language)
+                             language=language, telegram_language=tg_language, timezone=zone)
         self.settings_mod.save(self.settings)
         self.status.update(use_dpi=flags['dpi'], presence_enabled=flags['presence'])
         self.supervisor.use_dpi = flags['dpi']
@@ -1598,6 +1747,10 @@ class TrayApp:
         if tg_changed:
             logging.getLogger('tray').info(LL('Telegram language: %s', 'Telegram dili: %s'), i18n.tg_lang())
             self.supervisor.refresh_language()               # Telegram command menu
+        timeutil.set_timezone(zone)                          # no restart: every time is formatted when shown
+        if zone_changed:
+            logging.getLogger('tray').info(LL('Time zone: %s (%s)', 'Saat dilimi: %s (%s)'), timeutil.zone_name(),
+                                           timeutil.utc_offset_text())
         self._poll_now.set()
         self.icon.update_menu()
         return None
@@ -1752,7 +1905,8 @@ def run_settings_demo(theme, saved, screenshot):
     root.withdraw()
     keys = (set(FIELDS) | {'PRESENCE_MUTE_USER'}) if saved else {'DISCORD_TOKEN', 'TELEGRAM_TOKEN'}
     state = {'saved': keys, 'banned_count': 3 if saved else 0, 'dpi': saved, 'notify': True, 'autostart': True,
-             'autostart_ok': True, 'presence': saved, 'dpi_strategy': '-r 1+s' if saved else '', 'status_notify': True}
+             'autostart_ok': True, 'presence': saved, 'dpi_strategy': '-r 1+s' if saved else '', 'status_notify': True,
+             'timezone': 'Europe/Berlin' if saved else ''}
 
     def on_save(changes, rows, flags):
         print('demo save:', sorted(changes), rows, flags)
@@ -1829,6 +1983,7 @@ def main():
     import settings as settings_mod
     i18n.set_lang(args.lang or settings_mod.load().get('language', ''))
     i18n.set_tg_lang(settings_mod.load().get('telegram_language', ''))
+    timeutil.set_timezone(settings_mod.load().get('timezone', ''))
     if args.demo and args.dpi:
         run_dpi_demo(args.demo, args.dpi, args.screenshot)
         return

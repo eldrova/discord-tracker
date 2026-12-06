@@ -40,6 +40,15 @@ def commands():
     ]
 
 
+def zone_note():
+    """Last line of /help: which time zone the times are in."""
+    if timeutil.zone_name() == timeutil.DEFAULT_ZONE:
+        return T("All times are Turkey time (TRT, UTC+3).", "Tüm saatler TSİ.")
+    city, label, utc = timeutil.zone_city(), timeutil.tz_label(), timeutil.utc_offset_text()
+    extra = f", {utc}" if label != utc else ''
+    return T(f"All times are {city} time ({label}{extra}).", f"Tüm saatler {city} saatine göre ({label}{extra}).")
+
+
 def help_text():
     return T(
         "🤖 Commands\n"
@@ -47,15 +56,13 @@ def help_text():
         "/stats [today|yesterday|week|month|all] — longest in voice / streaming / on camera, busiest hours\n"
         "/mute 30m | 2h | 1d — turn notifications off for a while (recording continues)\n"
         "/mute off — turn notifications back on\n"
-        "/status — bot, Discord, DPI and database status\n"
-        "All times are Turkey time (TRT, UTC+3).",
+        "/status — bot, Discord, DPI and database status\n",
         "🤖 Komutlar\n"
         "/kim — şu an seste kim var, ne kadardır orada\n"
         "/istatistik [bugün|dün|hafta|ay|tümü] — en çok seste / yayında / kamerada kalanlar, en yoğun saatler\n"
         "/sessiz 30dk | 2s | 1g — bildirimleri bir süre kapat (kayıt devam eder)\n"
         "/sessiz kapat — bildirimleri tekrar aç\n"
-        "/durum — bot, Discord, DPI ve veritabanı durumu\n"
-        "Tüm saatler TSİ.")
+        "/durum — bot, Discord, DPI ve veritabanı durumu\n") + zone_note()
 
 
 PERIODS = {
@@ -212,7 +219,8 @@ class TelegramBridge:
                             ('camera', T('Camera', 'Kamera'))):
             hours = [(h, s) for h, s in storage.totals_by_hour(kind, since, until) if s >= 60][:3]
             if hours:
-                text = ' · '.join(f"{h:02d}:00–{(h + 1) % 24:02d}:00 ({format_duration(s)})" for h, s in hours)
+                m = timeutil.display_minute()                  # 30 in zones like India (UTC+5:30)
+                text = ' · '.join(f"{h:02d}:{m:02d}–{(h + 1) % 24:02d}:{m:02d} ({format_duration(s)})" for h, s in hours)
                 lines.append(f"{label}: {text}")
             else:
                 lines.append(f"{label}: —")

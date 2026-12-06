@@ -428,7 +428,7 @@ class StatusTracker:
     @staticmethod
     def message(name, previous, status, client_status, prev_sec, prev_est, at=None):
         icon, text = STATUS[status], status_text(status)[0]
-        when = f" ({at.strftime('%H:%M')})" if at is not None else ''
+        when = f" ({timeutil.local(at).strftime('%H:%M')})" if at is not None else ''   # held up to 5 min
         lines = [f"{icon} {name} {text}{when}."]
         extra = []
         devices = device_text(client_status) if status != 'offline' else ''

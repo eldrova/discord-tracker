@@ -147,7 +147,7 @@ class _TsiFormatter(logging.Formatter):
         return timeutil.from_unix(record.created).strftime('%Y-%m-%d %H:%M:%S')
 
     def format(self, record):
-        record.tz = L('TRT', 'TSİ')           # the log file is written in the app language
+        record.tz = timeutil.tz_label(app=True)   # the log file is written in the app language
         return super().format(record)
 
 
@@ -267,7 +267,7 @@ class TrackerClient(discord.Client):
             if offline and offline > DOWNTIME_ALERT_SEC:
                 now = timeutil.now()
                 since = now - timedelta(seconds=offline)
-                end = now.strftime('%H:%M') if since.date() == now.date() else timeutil.fmt_human(now)
+                end = now.strftime('%H:%M') if since.date() == now.date() else timeutil.fmt_human(now)   # display zone
                 span = f"{timeutil.fmt_human(since)} – {end} {timeutil.tz_label()} ({timeutil.format_duration(offline)})"
                 await self.alerter.alert('startup', T(f"🔄 Bot started again.\nIt was off: {span}",
                                                       f"🔄 Bot yeniden açıldı.\nKapalıydı: {span}"),
@@ -713,8 +713,10 @@ def main(use_dpi):
     saved = settings_mod.load()
     set_lang(saved.get('language', ''))
     set_tg_lang(saved.get('telegram_language', ''))
+    timeutil.set_timezone(saved.get('timezone', ''))
     ensure_single_instance()
     setup_logging()
+    log.info(LL('Time zone: %s (%s)', 'Saat dilimi: %s (%s)'), timeutil.zone_name(), timeutil.utc_offset_text())
     supervisor = BotSupervisor(use_dpi, exit_on_fatal=True)
     supervisor.start()
     try:

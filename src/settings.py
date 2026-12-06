@@ -33,6 +33,7 @@ DEFAULTS = {
     'autostart_initialized': False,   # autostart defaults to on, applied once on the exe's first run
     'language': '',                   # app (tray, log): '' = follow the Windows display language, 'en' / 'tr'
     'telegram_language': '',          # Telegram texts: '' = same as the app language, 'en' / 'tr'
+    'timezone': '',                   # shown times: '' = the computer's time zone, else an IANA name (timeutil)
     'machine_id': '',                 # PC + Windows user these settings were made on
 }
 
