@@ -1,0 +1,14 @@
+# runtime data (tokens are encrypted in data/, but never commit it)
+data/
+logs/
+.env
+*.db
+
+# Python / build output
+.venv/
+__pycache__/
+*.pyc
+build/
+
+# third-party binaries: shipped in the release zips only
+dpi/dt-*
