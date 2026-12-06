@@ -71,7 +71,7 @@ Example messages:
   ```
 - **Short absences are ignored**: going away or offline is held back for 5 minutes. If the person is back within
   that time, nothing is sent or recorded, as if they never left. Longer ones are sent together with the time they
-  actually happened.
+  actually happened. The app's panel doesn't wait: it shows the change right away.
 - **Status channel** (optional): only track members who can see one text channel you choose, instead of the whole
   server.
 - Status messages can be switched off in Settings; statuses are still recorded.
@@ -102,7 +102,7 @@ The Telegram chat also gets a message when something is wrong:
 ### The app
 - **Tray / menu bar panel** with:
   - connection state, latency and uptime;
-  - who is online, grouped by status, with Discord's own status icons;
+  - who is online, grouped by status, with Discord's own status icons (live, without the 5-minute wait);
   - who is in which voice channel, for how long, with camera and **LIVE** markers and their own timers.
 - **Settings window**: every value is entered here. Saved values are shown masked and only ever replaced, never
   displayed.

@@ -16,6 +16,8 @@ A SYNC only records (no messages), so a reconnect doesn't send a burst of notifi
 Hold for going away (owner, 2026-12-03): a change to idle or offline is only remembered in memory for HOLD_SEC.
 Back to the previous status within that time -> dropped, as if it never happened (no DB row, no message). Still
 away after HOLD_SEC -> written with the original times and notified then, with the time it happened.
+The panel does not wait (owner, 2026-12-06: the hold is only for Telegram): status_of() and online_summary() show
+the latest status, held changes included.
 """
 import asyncio
 import collections
@@ -389,9 +391,15 @@ class StatusTracker:
             messages.append('\n'.join(texts))
         return messages
 
+    def _shown(self, user_id):
+        """Status for the panel: the latest one, held (not yet recorded) changes included."""
+        pend = self._pending.get(user_id)
+        return pend['changes'][-1][1] if pend is not None else self._status.get(user_id)
+
     def status_of(self, user_id):
-        """Recorded status (online/idle/dnd/offline) or None if not tracked (bot, self, not in the list)."""
-        return self._status.get(int(user_id))
+        """Current status for the panel (online/idle/dnd/offline, held changes included) or None if not tracked
+        (bot, self, not in the list)."""
+        return self._shown(int(user_id))
 
     def _drop(self, user_id):
         pend = self._pending.pop(user_id, None)
@@ -403,15 +411,16 @@ class StatusTracker:
             self._drop(user_id)
 
     def online_summary(self):
-        """{'total', 'online', 'idle', 'dnd', 'people': [{'name', 'status'}]} from the recorded (not held)
-        statuses, bots and this account excluded; people sorted online, dnd, idle, then by name.
-        None before the first sync."""
+        """{'total', 'online', 'idle', 'dnd', 'people': [{'name', 'status'}]} from the current statuses (held
+        changes included, the panel doesn't wait), bots and this account excluded; people sorted online, dnd, idle,
+        then by name. None before the first sync."""
         if not self._status:
             return None
-        c = collections.Counter(self._status.values())
+        shown = {uid: self._shown(uid) for uid in self._status}
+        c = collections.Counter(shown.values())
         order = {'online': 0, 'dnd': 1, 'idle': 2}
         people = sorted(({'name': self._names.get(uid, str(uid)), 'status': status}
-                         for uid, status in self._status.items() if status in order),
+                         for uid, status in shown.items() if status in order),
                         key=lambda p: (order[p['status']], p['name'].casefold()))
         return {'online': c['online'], 'idle': c['idle'], 'dnd': c['dnd'],
                 'total': c['online'] + c['idle'] + c['dnd'], 'people': people}
